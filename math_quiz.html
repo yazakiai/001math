@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高校数学クイズ：集合と命題 (完全版)</title>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --primary: #333;
+            --accent: #007aff;
+            --success: #34c759;
+            --error: #ff3b30;
+            --bg-color: #f5f5f7;
+            --card-bg: #ffffff;
+            --border-color: #e5e5ea;
+            --hint-color: #8e8e93; /* ヒント用グレー */
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--primary);
+        }
+
+        #app {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 600px;
+            height: 100vh;
+            max-height: 900px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        @media (min-width: 600px) {
+            #app {
+                height: 90vh;
+                border-radius: 24px;
+            }
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- ヘッダー（進捗 & 中断ボタン） --- */
+        .progress-header {
+            padding: 15px 20px 0 20px;
+            position: relative;
+        }
+        
+        .header-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .progress-info {
+            font-size: 0.9rem;
+            color: #8e8e93;
+            font-weight: bold;
+        }
+
+        .quit-btn {
+            background: none;
+            border: none;
+            color: #8e8e93;
+            font-size: 0.9rem;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 15px;
+            background: #f2f2f7;
+            font-weight: bold;
+        }
+        .quit-btn:hover { background: #e5e5ea; color: var(--error); }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: #f2f2f7;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* --- 問題エリア --- */
+        .question-area {
+            padding: 20px 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        #question-text {
+            font-size: 1.4rem;
+            line-height: 1.6;
+            font-weight: 600;
+        }
+
+        /* --- 選択肢エリア (スクロール可能) --- */
+        .options-container {
+            flex: 0 1 auto; /* ここを変更 */
+            padding: 0 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 10px; /* 選択肢とヒントの間の最低限の隙間 */
+        }
+
+        .option-btn {
+            background: #fff;
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            padding: 16px 20px;
+            text-align: left;
+            font-size: 1.1rem;
+            color: var(--primary);
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--accent);
+            background: #f0f8ff;
+            transform: translateY(-1px);
+        }
+        
+        .opt-num {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 28px;
+            height: 28px;
+            background: #f2f2f7;
+            color: #8e8e93;
+            border-radius: 50%;
+            margin-right: 15px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .opt-content { flex: 1; }
+
+        /* 正誤スタイル */
+        .option-btn.correct {
+            background-color: #e8f5e9 !important;
+            border-color: var(--success) !important;
+            color: #1b5e20 !important;
+        }
+        .option-btn.correct .opt-num { background: var(--success); color: white; }
+        .option-btn.correct::after {
+            content: "✓"; position: absolute; right: 20px; color: var(--success); font-weight: bold; font-size: 1.2rem;
+        }
+
+        .option-btn.wrong {
+            background-color: #ffebee !important;
+            border-color: var(--error) !important;
+            color: #b71c1c !important;
+        }
+        .option-btn.wrong .opt-num { background: var(--error); color: white; }
+        .option-btn.wrong::after {
+            content: "✕"; position: absolute; right: 20px; color: var(--error); font-weight: bold; font-size: 1.2rem;
+        }
+
+        .option-btn.dimmed { opacity: 0.4; pointer-events: none; }
+
+        /* --- ヒント (デザイン修正版) --- */
+        .hint-container {
+            margin: 0 20px 5px 20px; /* 前回の修正（上詰め）を維持 */
+            text-align: left;        /* ここを変更 (center -> left) */
+            flex-shrink: 0;
+        }
+        .hint-toggle {
+            background: none;
+            border: none;
+            color: var(--hint-color); /* グレー */
+            font-weight: normal;      /* 太字解除 */
+            cursor: pointer;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 15px;
+            gap: 8px;
+            transition: opacity 0.2s;
+        }
+        .hint-toggle:hover { opacity: 0.7; }
+        
+        /* 矢印アイコンのアニメーション */
+        .hint-arrow {
+            display: inline-block;
+            transition: transform 0.3s ease;
+            font-family: monospace; /* 記号の形を整える */
+        }
+        /* 初期状態（閉）は下向きに見せるため180度回転 (文字が^なので逆さにするとvになる) */
+        .hint-arrow.closed {
+            transform: rotate(180deg);
+        }
+        /* 開いた状態は上向き (^のまま) */
+        .hint-arrow.open {
+            transform: rotate(0deg);
+        }
+
+        .hint-content {
+            background: #f2f2f7;
+            color: #555;
+            padding: 12px;
+            border-radius: 12px;
+            margin-top: 5px;
+            font-size: 0.95rem;
+            text-align: left;
+            border: 1px solid #e5e5ea;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- 解説パネル (下からスライド) --- */
+        #feedback-area {
+            background: #f9f9f9;
+            border-top: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.05);
+            animation: slideUp 0.3s ease-out;
+            position: relative;
+            z-index: 10;
+            
+            /* ▼ 追加：これで一番下に固定されます */
+            margin-top: auto;
+        }
+
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .result-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 10px;
+        }
+        .bg-correct { background: var(--success); }
+        .bg-wrong { background: var(--error); }
+
+        .explanation-text {
+            font-size: 1rem; color: #555; line-height: 1.5; margin-bottom: 20px;
+        }
+
+        .next-btn {
+            width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer;
+        }
+        .next-btn:hover { background: #000; }
+
+        /* --- スタート画面 --- */
+        .center-screen {
+            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px; text-align: center;
+        }
+        h1 { font-size: 2rem; margin-bottom: 5px; }
+        
+        .config-box {
+            width: 100%; text-align: left; margin-top: 30px;
+        }
+        .config-label { font-weight: bold; display: block; margin-bottom: 8px; color: #555; }
+        select {
+            width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #ccc; font-size: 1rem; background: white; margin-bottom: 20px;
+        }
+
+        .start-btn {
+            padding: 16px 60px; font-size: 1.2rem; background: var(--accent); color: white; border: none; border-radius: 50px; cursor: pointer; box-shadow: 0 5px 15px rgba(0, 122, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="start-screen" class="center-screen">
+        <h1>集合と命題<br>マスター</h1>
+        <p style="color:#888;">教科書準拠ドリル</p>
+        
+        <div class="config-box">
+            <label class="config-label">出題範囲を選択</label>
+            <select id="section-select">
+                <option value="all">全範囲から出題 (総合)</option>
+                <option value="sets">p.134-137 集合 (共通部分・和集合)</option>
+                <option value="props">p.138-143 命題と条件 (真偽・必要十分)</option>
+                <option value="logic">p.144-146 論証 (逆・裏・対偶)</option>
+            </select>
+
+            <label class="config-label">問題数</label>
+            <select id="q-count">
+                <option value="5">5問 (サクッと)</option>
+                <option value="10" selected>10問 (しっかり)</option>
+                <option value="20">20問 (ガッツリ)</option>
+            </select>
+        </div>
+
+        <button class="start-btn" onclick="startQuiz()">スタート</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden" style="height:100%; display:flex; flex-direction:column;">
+        <div class="progress-header">
+            <div class="header-top-row">
+                <div class="progress-info">
+                    <span id="q-counter">Q 1</span>
+                    <span style="margin:0 10px; color:#e5e5ea;">|</span>
+                    <span id="score-counter">正解: 0</span>
+                </div>
+                <button class="quit-btn" onclick="quitQuiz()">× 中断</button>
+            </div>
+            <div class="progress-track">
+                <div id="progress-bar" class="progress-fill"></div>
+            </div>
+        </div>
+
+        <div class="question-area">
+            <div id="question-text"></div>
+        </div>
+
+        <div class="options-container" id="options-list">
+            </div>
+
+        <div class="hint-container" id="hint-area">
+            <button class="hint-toggle" onclick="toggleHint()">
+                ヒントを見る <span id="hint-arrow" class="hint-arrow closed">^</span>
+            </button>
+            <div id="hint-content" class="hint-content hidden"></div>
+        </div>
+
+        <div id="feedback-area" class="hidden">
+            <div>
+                <span id="result-badge" class="result-badge"></span>
+                <p id="explanation-text" class="explanation-text"></p>
+            </div>
+            <button class="next-btn" onclick="nextQuestion()">次の問題へ</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="center-screen hidden">
+        <h2 style="color:#888;">Result</h2>
+        <div style="font-size:4rem; font-weight:bold; margin:20px 0;">
+            <span id="final-score"></span> <span style="font-size:1.5rem; color:#888;">点</span>
+        </div>
+        <p id="result-msg" style="margin-bottom:30px; color:#555;"></p>
+        <button class="start-btn" onclick="returnToTitle()">タイトルに戻る</button>
+    </div>
+</div>
+
+<script>
+    // --- 音声ファイルの準備 ---
+    const audioYes = new Audio('yes.mp3');
+    const audioNo = new Audio('no.mp3');
+
+    // --- 問題データ作成 (各10問ずつ) ---
+    const database = {
+        // p.134-137 集合
+        sets: [
+            { q: "集合 \\( A = \\{1, 3, 5\\}, B = \\{3, 5, 7\\} \\) のとき、\\( A \\cap B \\) は？", opts: ["\\( \\{3, 5\\} \\)", "\\( \\{1, 7\\} \\)", "\\( \\{1, 3, 5, 7\\} \\)", "\\( \\{3\\} \\)"], correct: 0, hint: "両方の袋に入っているものだけを選びます。", exp: "共通部分（∩）は、両方に含まれる要素です。" },
+            { q: "集合 \\( A = \\{2, 4\\}, B = \\{1, 2, 3\\} \\) のとき、\\( A \\cup B \\) は？", opts: ["\\( \\{2\\} \\)", "\\( \\{1, 2, 3, 4\\} \\)", "\\( \\{1, 3, 4\\} \\)", "\\( \\emptyset \\)"], correct: 1, hint: "すべての要素を合わせます。", exp: "和集合（∪）は、少なくとも一方に含まれる要素すべてです。" },
+            { q: "集合 \\( A = \\{x | x \\text{は1桁の正の奇数}\\} \\) を要素で表すと？", opts: ["\\( \\{1, 3, 5, 7, 9\\} \\)", "\\( \\{1, 3, 5, 7\\} \\)", "\\( \\{1, 2, 3, 4, 5\\} \\)", "\\( \\{0, 1, 3, 5, 7, 9\\} \\)"], correct: 0, hint: "1, 3, 5... 9までです。", exp: "1桁の正の奇数は 1, 3, 5, 7, 9 です。" },
+            { q: "部分集合の記号として正しいのは？ \\( \\{1\\} \\bigcirc \\{1, 2\\} \\)", opts: ["\\( \\in \\)", "\\( \\subset \\)", "\\( \\supset \\)", "\\( = \\)"], correct: 1, hint: "集合と集合の関係を表す記号です。", exp: "集合同士の包含関係には \\( \\subset \\) を使います。" },
+            { q: "空集合を表す記号は？", opts: ["\\( \\phi \\)", "\\( \\emptyset \\)", "\\( 0 \\)", "\\( \\{0\\} \\)"], correct: 1, hint: "ファイのような記号です。", exp: "空集合は \\( \\emptyset \\) で表します。" },
+            { q: "集合 \\( A = \\{2, 4, 6\\}, B = \\{1, 2, 3, 4\\} \\) の \\( A \\cap B \\) は？", opts: ["\\( \\{2, 4\\} \\)", "\\( \\{1, 2, 3, 4, 6\\} \\)", "\\( \\{6\\} \\)", "\\( \\{2\\} \\)"], correct: 0, hint: "重なっている数字を探します。", exp: "2と4が両方にあります。" },
+            { q: "集合 \\( A = \\{5, 10\\}, B = \\{5, 10, 15\\} \\) の関係は？", opts: ["\\( A \\supset B \\)", "\\( A \\subset B \\)", "\\( A = B \\)", "\\( A \\in B \\)"], correct: 1, hint: "Aの要素はすべてBに入っています。", exp: "AはBに含まれるので \\( A \\subset B \\) です。" },
+            { q: "\\( U = \\{1, 2, 3\\}, A = \\{1\\} \\) のとき、補集合 \\( \\overline{A} \\) は？", opts: ["\\( \\{1\\} \\)", "\\( \\{2, 3\\} \\)", "\\( \\{3\\} \\)", "\\( \\emptyset \\)"], correct: 1, hint: "全体Uの中で、A以外のものです。", exp: "1以外の要素は 2, 3 です。" },
+            { q: "集合 \\( A = \\{3, 6, 9\\}, B = \\{6, 9, 12\\} \\) の \\( A \\cup B \\) は？", opts: ["\\( \\{6, 9\\} \\)", "\\( \\{3, 6, 9, 12\\} \\)", "\\( \\{3, 12\\} \\)", "\\( \\{3, 6, 9\\} \\)"], correct: 1, hint: "全部合わせます。重複は1回だけ書きます。", exp: "要素をすべて並べると \\( \\{3, 6, 9, 12\\} \\) です。" },
+            { q: "集合 \\( \\{x | x^2 = 4\\} \\) を要素で書くと？", opts: ["\\( \\{2\\} \\)", "\\( \\{-2, 2\\} \\)", "\\( \\{4\\} \\)", "\\( \\{-2\\} \\)"], correct: 1, hint: "2乗して4になる数はマイナスもあります。", exp: "\\( x = \\pm 2 \\) なので \\( \\{-2, 2\\} \\) です。" }
+        ],
+        // p.138-143 命題と条件
+        props: [
+            { q: "命題「\\( x=2 \\Rightarrow x^2=4 \\)」は真か偽か？", opts: ["真", "偽", "不明", "定義不能"], correct: 0, hint: "2を2乗すると4になりますか？", exp: "例外なく成り立つので「真」です。" },
+            { q: "命題「\\( x^2=9 \\Rightarrow x=3 \\)」の反例は？", opts: ["\\( x=3 \\)", "\\( x=-3 \\)", "\\( x=0 \\)", "\\( x=9 \\)"], correct: 1, hint: "2乗して9になるもう一つの数です。", exp: "\\( x=-3 \\) のとき、仮定は満たしますが結論を満たしません。" },
+            { q: "「\\( x > 3 \\)」は「\\( x > 0 \\)」であるための？", opts: ["必要条件", "十分条件", "必要十分条件", "どちらでもない"], correct: 1, hint: "「3より大きいなら0より大きい」は言えますか？", exp: "\\( x>3 \\Rightarrow x>0 \\) は真なので十分条件です。" },
+            { q: "「\\( x=0 \\) かつ \\( y=0 \\)」は「\\( x^2+y^2=0 \\)」であるための？", opts: ["必要条件", "十分条件", "必要十分条件", "どちらでもない"], correct: 2, hint: "右から左、左から右、両方言えますか？", exp: "両方向成り立つので必要十分条件です。" },
+            { q: "命題「平行四辺形ならば長方形である」は？", opts: ["真", "偽", "条件による", "定義不能"], correct: 1, hint: "角が直角でない平行四辺形を思い浮かべてください。", exp: "ひし形など、長方形でない平行四辺形があるので「偽」です。" },
+            { q: "命題「\\( x > 0 \\Rightarrow x \\ge 1 \\)」の反例は？", opts: ["\\( x=2 \\)", "\\( x=0.5 \\)", "\\( x=1 \\)", "\\( x=-1 \\)"], correct: 1, hint: "0より大きく、1より小さい数です。", exp: "\\( 0.5 \\) は0より大きいですが1以上ではありません。" },
+            { q: "「\\( n \\) は4の倍数」は「\\( n \\) は2の倍数」であるための？", opts: ["十分条件", "必要条件", "必要十分条件", "無関係"], correct: 0, hint: "4の倍数なら必ず2の倍数ですか？", exp: "4の倍数ならば必ず2の倍数なので十分条件です。" },
+            { q: "「\\( x^2 = x \\)」は「\\( x=1 \\)」であるための？", opts: ["十分条件", "必要条件", "必要十分条件", "無関係"], correct: 1, hint: "\\( x=0 \\) の可能性があります。", exp: "\\( x=1 \\Rightarrow x^2=x \\) は真ですが、逆は偽（\\( x=0 \\)）なので必要条件です。" },
+            { q: "命題「\\( |x| < 3 \\Rightarrow x < 3 \\)」は？", opts: ["真", "偽", "不明", "定義不能"], correct: 0, hint: "絶対値が3より小さい数は、必ず3より小さいですか？", exp: "\\( -3 < x < 3 \\) なので、必ず \\( x < 3 \\) です。真です。" },
+            { q: "命題「素数ならば奇数である」の反例は？", opts: ["3", "1", "2", "4"], correct: 2, hint: "偶数の素数が一つだけあります。", exp: "2は素数ですが偶数です。これが唯一の反例です。" }
+        ],
+        // p.144-146 逆・裏・対偶
+        logic: [
+            { q: "命題「\\( p \\Rightarrow q \\)」の対偶は？", opts: ["\\( q \\Rightarrow p \\)", "\\( \\overline{q} \\Rightarrow \\overline{p} \\)", "\\( \\overline{p} \\Rightarrow \\overline{q} \\)", "\\( p \\Rightarrow \\overline{q} \\)"], correct: 1, hint: "逆にして否定します。", exp: "対偶は「結論の否定ならば仮定の否定」です。" },
+            { q: "命題とその対偶の真偽は？", opts: ["常に一致する", "一致しない", "場合による", "逆になる"], correct: 0, hint: "対偶法という証明方法があります。", exp: "元の命題と対偶の真偽は常に一致します。" },
+            { q: "「\\( x=1 \\Rightarrow x^2=1 \\)」の逆は？", opts: ["\\( x^2=1 \\Rightarrow x=1 \\)", "\\( x \\ne 1 \\Rightarrow x^2 \\ne 1 \\)", "\\( x^2 \\ne 1 \\Rightarrow x \\ne 1 \\)", "\\( x=1 \\Rightarrow x^2 \\ne 1 \\)"], correct: 0, hint: "矢印の向きを反対にします。", exp: "逆は、仮定と結論を入れ替えたものです。" },
+            { q: "「\\( x > 0 \\Rightarrow x+1 > 1 \\)」の裏は？", opts: ["\\( x+1 > 1 \\Rightarrow x > 0 \\)", "\\( x \\le 0 \\Rightarrow x+1 \\le 1 \\)", "\\( x+1 \\le 1 \\Rightarrow x \\le 0 \\)", "\\( x < 0 \\Rightarrow x+1 < 1 \\)"], correct: 1, hint: "裏は、位置を変えずに否定します。", exp: "裏は \\( \\overline{p} \\Rightarrow \\overline{q} \\) です。不等号の向きに注意。" },
+            { q: "命題「\\( x+y > 0 \\Rightarrow x>0 \\text{ または } y>0 \\)」の対偶は？", opts: ["\\( x \\le 0 \\text{ かつ } y \\le 0 \\Rightarrow x+y \\le 0 \\)", "\\( x \\le 0 \\text{ または } y \\le 0 \\Rightarrow x+y \\le 0 \\)", "\\( x+y \\le 0 \\Rightarrow x \\le 0 \\text{ かつ } y \\le 0 \\)", "\\( x > 0 \\text{ かつ } y > 0 \\Rightarrow x+y > 0 \\)"], correct: 0, hint: "「または」の否定は「かつ」になります。", exp: "結論の否定は「\\( x \\le 0 \\) かつ \\( y \\le 0 \\)」です。" },
+            { q: "背理法とは何を仮定して矛盾を導くか？", opts: ["結論", "結論の否定", "仮定", "仮定の否定"], correct: 1, hint: "「もしそうでないとしたら…」と考えます。", exp: "結論が成り立たないと仮定して矛盾を導き、元の命題が正しいことを示します。" },
+            { q: "「\\( \\sqrt{2} \\) は無理数である」の証明に使われる方法は？", opts: ["帰納法", "背理法", "対偶法", "直接証明"], correct: 1, hint: "教科書で有名な証明です。", exp: "有理数であると仮定して矛盾を導く背理法が使われます。" },
+            { q: "「\\( x \\ne 0 \\Rightarrow x^2 > 0 \\)」の対偶は？", opts: ["\\( x^2 \\le 0 \\Rightarrow x = 0 \\)", "\\( x^2 > 0 \\Rightarrow x \\ne 0 \\)", "\\( x = 0 \\Rightarrow x^2 \\le 0 \\)", "\\( x^2 < 0 \\Rightarrow x = 0 \\)"], correct: 0, hint: "否定をとって逆にします。", exp: "否定により \\( x^2 \\le 0 \\)、\\( x = 0 \\) となります。" },
+            { q: "条件「\\( x=1 \\text{ または } x=2 \\)」の否定は？", opts: ["\\( x \\ne 1 \\text{ または } x \\ne 2 \\)", "\\( x \\ne 1 \\text{ かつ } x \\ne 2 \\)", "\\( x=1 \\text{ かつ } x=2 \\)", "\\( x \\ne 1 \\)"], correct: 1, hint: "ド・モルガンの法則です。", exp: "「または」の否定は「かつ」になります。" },
+            { q: "命題 \\( p \\Rightarrow q \\) が真のとき、真となるのは？", opts: ["逆", "裏", "対偶", "全て"], correct: 2, hint: "真偽が一致するものはどれでしょう。", exp: "対偶は常に元の命題と真偽が一致します。" }
+        ]
+    };
+
+    let quizState = {
+        questions: [],
+        currentIdx: 0,
+        score: 0,
+        answered: false
+    };
+
+    // --- ロジック ---
+
+    function startQuiz() {
+        const section = document.getElementById('section-select').value;
+        const count = parseInt(document.getElementById('q-count').value);
+        
+        // 問題抽出
+        let pool = [];
+        if (section === 'all') {
+            pool = [...database.sets, ...database.props, ...database.logic];
+        } else {
+            pool = database[section];
+        }
+
+        // シャッフル
+        pool.sort(() => Math.random() - 0.5);
+        
+        // 問題数制限
+        quizState.questions = pool.slice(0, count);
+        quizState.currentIdx = 0;
+        quizState.score = 0;
+
+        // 画面遷移
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        quizState.answered = false;
+        const q = quizState.questions[quizState.currentIdx];
+
+        // UIリセット
+        document.getElementById('feedback-area').classList.add('hidden');
+        document.getElementById('hint-content').classList.add('hidden');
+        
+        // ヒント矢印を初期状態（閉＝下向き）に戻す
+        const arrow = document.getElementById('hint-arrow');
+        arrow.classList.remove('open');
+        arrow.classList.add('closed');
+
+        document.getElementById('hint-area').style.display = 'block';
+
+        // 進捗表示
+        document.getElementById('q-counter').innerText = `Q ${quizState.currentIdx + 1}/${quizState.questions.length}`;
+        document.getElementById('score-counter').innerText = `正解数: ${quizState.score}`;
+        const pct = (quizState.currentIdx / quizState.questions.length) * 100;
+        document.getElementById('progress-bar').style.width = `${pct}%`;
+
+        // 問題文
+        document.getElementById('question-text').innerHTML = q.q;
+
+        // 選択肢生成
+        const list = document.getElementById('options-list');
+        list.innerHTML = '';
+        q.opts.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerHTML = `<span class="opt-num">${i + 1}</span><span class="opt-content">${opt}</span>`;
+            btn.onclick = () => checkAnswer(i);
+            list.appendChild(btn);
+        });
+        
+        // ヒント内容セット
+        document.getElementById('hint-content').innerText = q.hint;
+
+        if (window.MathJax) MathJax.typesetPromise();
+    }
+
+    function toggleHint() {
+        const content = document.getElementById('hint-content');
+        const arrow = document.getElementById('hint-arrow');
+        
+        if (content.classList.contains('hidden')) {
+            content.classList.remove('hidden');
+            arrow.classList.remove('closed');
+            arrow.classList.add('open');
+        } else {
+            content.classList.add('hidden');
+            arrow.classList.remove('open');
+            arrow.classList.add('closed');
+        }
+    }
+
+    function checkAnswer(choiceIdx) {
+        if (quizState.answered) return;
+        quizState.answered = true;
+
+        const q = quizState.questions[quizState.currentIdx];
+        const btns = document.querySelectorAll('.option-btn');
+        const isCorrect = (choiceIdx === q.correct);
+
+        // ボタンのスタイル適用
+        btns.forEach((btn, i) => {
+            btn.disabled = true;
+            if (i === q.correct) {
+                btn.classList.add('correct');
+            } else if (i === choiceIdx && !isCorrect) {
+                btn.classList.add('wrong');
+            } else {
+                btn.classList.add('dimmed');
+            }
+        });
+
+        // 結果エリア表示
+        const badge = document.getElementById('result-badge');
+        if (isCorrect) {
+            quizState.score++;
+            badge.innerText = "正解！";
+            badge.className = "result-badge bg-correct";
+            audioYes.currentTime = 0;
+            audioYes.play().catch(e => console.log(e)); // 再生エラー回避
+        } else {
+            badge.innerText = "不正解...";
+            badge.className = "result-badge bg-wrong";
+            audioNo.currentTime = 0;
+            audioNo.play().catch(e => console.log(e)); // 再生エラー回避
+        }
+
+        document.getElementById('explanation-text').innerHTML = q.exp;
+        document.getElementById('feedback-area').classList.remove('hidden');
+        
+        // 進捗バーを進める
+        const pct = ((quizState.currentIdx + 1) / quizState.questions.length) * 100;
+        document.getElementById('progress-bar').style.width = `${pct}%`;
+
+        if (window.MathJax) MathJax.typesetPromise();
+    }
+
+    function nextQuestion() {
+        quizState.currentIdx++;
+        if (quizState.currentIdx >= quizState.questions.length) {
+            showResult();
+        } else {
+            loadQuestion();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        
+        const total = quizState.questions.length;
+        document.getElementById('final-score').innerText = Math.round((quizState.score / total) * 100);
+        
+        let msg = "";
+        if (quizState.score === total) msg = "完璧です！この単元はマスターしましたね。";
+        else if (quizState.score >= total * 0.8) msg = "素晴らしい成績です！";
+        else msg = "解説を読んで復習しましょう。";
+        document.getElementById('result-msg').innerText = msg;
+    }
+
+    function quitQuiz() {
+        if (confirm("問題を中断してタイトルに戻りますか？")) {
+            returnToTitle();
+        }
+    }
+
+    function returnToTitle() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    }
+</script>
+
+</body>
+</html>
