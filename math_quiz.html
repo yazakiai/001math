@@ -110,13 +110,13 @@
 
         /* --- 選択肢エリア (スクロール可能) --- */
         .options-container {
-            flex: 0 1 auto; /* ここを変更 */
+            flex: 0 1 auto;
             padding: 0 20px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
             gap: 12px;
-            margin-bottom: 10px; /* 選択肢とヒントの間の最低限の隙間 */
+            margin-bottom: 10px;
         }
 
         .option-btn {
@@ -182,8 +182,8 @@
 
         /* --- ヒント (デザイン修正版) --- */
         .hint-container {
-            margin: 0 20px 5px 20px; /* 前回の修正（上詰め）を維持 */
-            text-align: left;        /* ここを変更 (center -> left) */
+            margin: 0 20px 5px 20px;
+            text-align: left;
             flex-shrink: 0;
         }
         .hint-toggle {
@@ -241,7 +241,7 @@
             position: relative;
             z-index: 10;
             
-            /* ▼ 追加：これで一番下に固定されます */
+            /* 一番下に固定 */
             margin-top: auto;
         }
 
@@ -363,9 +363,9 @@
 </div>
 
 <script>
-    // --- 音声ファイルの準備 ---
-    const audioYes = new Audio('yes.mp3');
-    const audioNo = new Audio('no.mp3');
+    // --- 音声ファイルの準備 (クローン用) ---
+    const audioYesBase = new Audio('yes.mp3');
+    const audioNoBase = new Audio('no.mp3');
 
     // --- 問題データ作成 (各10問ずつ) ---
     const database = {
@@ -529,13 +529,19 @@
             quizState.score++;
             badge.innerText = "正解！";
             badge.className = "result-badge bg-correct";
-            audioYes.currentTime = 0;
-            audioYes.play().catch(e => console.log(e)); // 再生エラー回避
+            
+            // --- 修正箇所: 音声をクローンして再生 (連続再生対応) ---
+            const sound = audioYesBase.cloneNode();
+            sound.volume = 1.0; 
+            sound.play().catch(e => console.log('Audio Play Error:', e));
         } else {
             badge.innerText = "不正解...";
             badge.className = "result-badge bg-wrong";
-            audioNo.currentTime = 0;
-            audioNo.play().catch(e => console.log(e)); // 再生エラー回避
+            
+            // --- 修正箇所: 音声をクローンして再生 (連続再生対応) ---
+            const sound = audioNoBase.cloneNode();
+            sound.volume = 1.0; 
+            sound.play().catch(e => console.log('Audio Play Error:', e));
         }
 
         document.getElementById('explanation-text').innerHTML = q.exp;
